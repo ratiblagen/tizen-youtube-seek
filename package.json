@@ -1,0 +1,18 @@
+{
+  "name": "tizen-youtube-seek",
+  "appName": "YouTube 5s",
+  "version": "1.0.0",
+  "description": "Single-press 5 second seek for YouTube on Tizen.",
+  "packageType": "mods",
+  "websiteURL": "https://www.youtube.com/tv",
+  "main": "seek.js",
+  "keys": [
+    "MediaPlayPause",
+    "MediaPlay",
+    "MediaPause",
+    "MediaStop",
+    "MediaFastForward",
+    "MediaRewind"
+  ],
+  "license": "MIT"
+}
