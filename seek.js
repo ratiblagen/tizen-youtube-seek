@@ -4,6 +4,7 @@
   var STEP = 5; // seconds per press
   var HOLD_MS = 400; // holding longer than this hands the key to YouTube's own scrubbing
   var NATIVE_MS = 6000; // how long YouTube keeps the arrows after the last key press
+  var HOME_AFTER_MS = 10 * 60 * 1000; // away longer than this: reopen on the home page
   var ENTER = 13;
   var LEFT = 37;
   var UP = 38;
@@ -130,7 +131,7 @@
   }, true);
 
   // The app stays in memory when closed, so reopening it resumes the last video.
-  // Go to the home page instead.
+  // After a long break, go to the home page instead.
   function onWatchPage() {
     return location.hash.indexOf('/watch') !== -1;
   }
@@ -160,13 +161,14 @@
   }
 
   if (window.top === window) {
-    var wasHidden = false;
+    var hiddenAt = 0;
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) {
-        wasHidden = true;
-      } else if (wasHidden) {
-        wasHidden = false;
-        goHome();
+        hiddenAt = Date.now();
+      } else if (hiddenAt) {
+        var away = Date.now() - hiddenAt;
+        hiddenAt = 0;
+        if (away >= HOME_AFTER_MS) goHome();
       }
     });
     if (onWatchPage()) reloadHome();
