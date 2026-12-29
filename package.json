@@ -1,7 +1,7 @@
 {
   "name": "tizen-youtube-seek",
   "appName": "YouTube 5s",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "Single-press 5 second seek for YouTube on Tizen.",
   "packageType": "mods",
   "websiteURL": "https://www.youtube.com/tv",
