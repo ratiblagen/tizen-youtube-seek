@@ -128,4 +128,47 @@
     held[evt.keyCode] = 0;
     swallow(evt);
   }, true);
+
+  // The app stays in memory when closed, so reopening it resumes the last video.
+  // Go to the home page instead.
+  function onWatchPage() {
+    return location.hash.indexOf('/watch') !== -1;
+  }
+
+  function reloadHome() {
+    location.href = 'https://www.youtube.com/tv';
+  }
+
+  function goHome() {
+    var sent = false;
+    try {
+      for (var key in window._yttv) {
+        var item = window._yttv[key];
+        if (item && item.instance && item.instance.resolveCommand) {
+          item.instance.resolveCommand({ browseEndpoint: { browseId: 'FEtopics' } });
+          sent = true;
+          break;
+        }
+      }
+    } catch (e) {
+      sent = false;
+    }
+    if (!sent) return reloadHome();
+    setTimeout(function () {
+      if (onWatchPage()) reloadHome();
+    }, 1500);
+  }
+
+  if (window.top === window) {
+    var wasHidden = false;
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        wasHidden = true;
+      } else if (wasHidden) {
+        wasHidden = false;
+        goHome();
+      }
+    });
+    if (onWatchPage()) reloadHome();
+  }
 })();
