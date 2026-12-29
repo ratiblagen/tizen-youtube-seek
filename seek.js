@@ -2,14 +2,21 @@
   'use strict';
 
   var STEP = 5; // seconds per press
-  var REPEAT_MS = 250; // seek interval while the key is held
+  var HOLD_MS = 400; // holding longer than this hands the key to YouTube's own scrubbing
+  var NATIVE_MS = 6000; // how long YouTube keeps the arrows after the last key press
+  var ENTER = 13;
   var LEFT = 37;
+  var UP = 38;
   var RIGHT = 39;
+  var DOWN = 40;
+  var BACK = 10009;
 
   if (window.__tizenYoutubeSeek) return;
   window.__tizenYoutubeSeek = true;
 
-  var held = {};
+  var held = {}; // key -> time of the press we took over
+  var nativeUntil = 0;
+  var scrubbing = false;
   var lastSeekAt = 0;
   var lastTarget = 0;
 
@@ -30,11 +37,29 @@
     return true;
   }
 
+  function onProgressBar(el) {
+    return !!el.closest('ytlr-progress-bar, [idomkey="slider"]');
+  }
+
+  function useNative() {
+    nativeUntil = Date.now() + NATIVE_MS;
+  }
+
+  // The user opened the progress bar, so arrows scrub with YouTube's previews.
+  function isNativeScrub(video) {
+    if (!nativeUntil) return false;
+    var el = focusedElement();
+    if (el && onProgressBar(el) && isVisible(el) && (video.paused || Date.now() < nativeUntil)) return true;
+    nativeUntil = 0;
+    scrubbing = false;
+    return false;
+  }
+
   // True when left/right should move between on-screen buttons, not seek.
   function isNavigating() {
     var el = focusedElement();
     if (!el || !isVisible(el)) return false;
-    if (el.closest('ytlr-progress-bar, [idomkey="slider"]')) return false;
+    if (onProgressBar(el)) return false;
     var r = el.getBoundingClientRect();
     return r.width * r.height < window.innerWidth * window.innerHeight * 0.8;
   }
@@ -63,21 +88,44 @@
 
   window.addEventListener('keydown', function (evt) {
     var key = evt.keyCode;
-    if (key !== LEFT && key !== RIGHT) return;
-    var repeat = held[key];
-    if (!repeat) {
-      if (isNavigating() || !activeVideo()) return;
-      held[key] = true;
+    if (key === UP || key === DOWN) return useNative();
+    if (key === ENTER) {
+      // OK confirms a scrub; otherwise it opens the controls.
+      if (scrubbing) nativeUntil = 0;
+      else useNative();
+      scrubbing = false;
+      return;
     }
-    swallow(evt);
-    if (repeat && Date.now() - lastSeekAt < REPEAT_MS) return;
+    if (key === BACK) {
+      nativeUntil = 0;
+      scrubbing = false;
+      return;
+    }
+    if (key !== LEFT && key !== RIGHT) return;
+
+    if (held[key]) {
+      if (Date.now() - held[key] < HOLD_MS) return swallow(evt);
+      held[key] = 0;
+      scrubbing = true;
+      useNative();
+      return;
+    }
+
     var video = activeVideo();
-    if (video) seek(video, key === RIGHT ? STEP : -STEP);
+    if (!video || isNavigating()) return;
+    if (scrubbing && evt.repeat) return useNative();
+    if (isNativeScrub(video)) {
+      scrubbing = true;
+      return useNative();
+    }
+    held[key] = Date.now();
+    swallow(evt);
+    seek(video, key === RIGHT ? STEP : -STEP);
   }, true);
 
   window.addEventListener('keyup', function (evt) {
     if (!held[evt.keyCode]) return;
-    held[evt.keyCode] = false;
+    held[evt.keyCode] = 0;
     swallow(evt);
   }, true);
 })();
