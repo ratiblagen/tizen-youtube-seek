@@ -4,7 +4,7 @@
   var STEP = 5; // seconds per press
   var HOLD_MS = 400; // holding longer than this hands the key to YouTube's own scrubbing
   var NATIVE_MS = 6000; // how long YouTube keeps the arrows after the last key press
-  var HOME_AFTER_MS = 10 * 60 * 1000; // away longer than this: reopen on the home page
+  var HOME_AFTER_MS = 5 * 1000; // away longer than this: reopen on the home page
   var ENTER = 13;
   var LEFT = 37;
   var UP = 38;
@@ -132,11 +132,33 @@
 
   // The app stays in memory when closed, so reopening it resumes the last video.
   // After a long break, go to the home page instead.
+  // Temporary test log, kept across reloads.
+  function log(text) {
+    try {
+      var list = JSON.parse(localStorage.getItem('__seekLog') || '[]');
+      list.push(new Date().toTimeString().slice(0, 8) + ' ' + text + ' ' + location.hash.slice(0, 14));
+      localStorage.setItem('__seekLog', JSON.stringify(list.slice(-10)));
+    } catch (e) {}
+  }
+
+  function showLog() {
+    if (!document.body) return;
+    var box = document.getElementById('__seekLog');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = '__seekLog';
+      box.style.cssText = 'position:fixed;top:0;right:0;z-index:99999;padding:8px;background:#000;color:#0f0;font:20px monospace;white-space:pre';
+      document.body.appendChild(box);
+    }
+    box.textContent = 'test 1.3.1\n' + JSON.parse(localStorage.getItem('__seekLog') || '[]').join('\n');
+  }
+
   function onWatchPage() {
     return location.hash.indexOf('/watch') !== -1;
   }
 
   function reloadHome() {
+    log('reload');
     location.href = 'https://www.youtube.com/tv';
   }
 
@@ -148,10 +170,12 @@
         if (item && item.instance && item.instance.resolveCommand) {
           item.instance.resolveCommand({ browseEndpoint: { browseId: 'FEtopics' } });
           sent = true;
+          log('home sent');
           break;
         }
       }
     } catch (e) {
+      log('home error ' + e);
       sent = false;
     }
     if (!sent) return reloadHome();
@@ -161,13 +185,24 @@
   }
 
   if (window.top === window) {
+    log('load');
+    setTimeout(function () { log('load+4s'); }, 4000);
+    var lastTick = Date.now();
+    setInterval(function () {
+      var gap = Date.now() - lastTick;
+      lastTick = Date.now();
+      if (gap > 4000) log('gap ' + Math.round(gap / 1000) + 's');
+      showLog();
+    }, 1000);
     var hiddenAt = 0;
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) {
         hiddenAt = Date.now();
+        log('hidden');
       } else if (hiddenAt) {
         var away = Date.now() - hiddenAt;
         hiddenAt = 0;
+        log('visible ' + Math.round(away / 1000) + 's');
         if (away >= HOME_AFTER_MS) goHome();
       }
     });
